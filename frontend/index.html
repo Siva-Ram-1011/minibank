@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head><title>MiniBank</title>
+<style>body{font-family:sans-serif;max-width:600px;margin:40px auto} input,button{padding:8px;margin:4px}</style>
+</head>
+<body>
+  <h1>MiniBank Payments</h1>
+  <input id="name" placeholder="Name">
+  <input id="amount" type="number" placeholder="Amount">
+  <button onclick="pay()">Pay</button>
+  <ul id="list"></ul>
+  <p id="version"></p>
+<script>
+async function load() {
+  const rows = await (await fetch('/api/payments')).json();
+  document.getElementById('list').innerHTML = rows.map(r => `<li>${r.name}: ₹${r.amount}</li>`).join('');
+  const v = await (await fetch('/api/version')).json();
+  document.getElementById('version').textContent = 'Backend version: ' + v.version;
+}
+async function pay() {
+  await fetch('/api/payments', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: document.getElementById('name').value, amount: document.getElementById('amount').value})});
+  load();
+}
+load();
+</script>
+</body>
+</html>

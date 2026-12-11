@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: bank
+      POSTGRES_DB: bank
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://bank:bank@db:5432/bank
+    depends_on: [db]
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8081:80"
+    depends_on: [backend]
+
+volumes:
+  dbdata:

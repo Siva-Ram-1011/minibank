@@ -1,0 +1,13 @@
+image:
+  user: DOCKERHUB_USER      # your Docker Hub username
+  tag: v1                   # CI/CD sets this per build
+
+backend:
+  replicas: 2
+frontend:
+  replicas: 2
+  nodePort: 30081
+
+db:
+  password: bank
+  storage: 1Gi
