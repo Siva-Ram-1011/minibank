@@ -17,7 +17,7 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "8081:80"
+      - "8087:80"
     depends_on: [backend]
 
 volumes:
