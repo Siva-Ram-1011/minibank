@@ -6,7 +6,7 @@ pipeline {
 
   environment {
     AWS_DEFAULT_REGION    = 'us-east-1'
-    CLUSTER               = 'bank-trainer'
+    CLUSTER               = 'bank-007-siva'
     NAMESPACE             = 'minibank'
     AWS_ACCESS_KEY_ID     = credentials('aws-key')
     AWS_SECRET_ACCESS_KEY = credentials('aws-secret')
