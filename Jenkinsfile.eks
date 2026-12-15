@@ -1,0 +1,65 @@
+
+pipeline {
+  agent any
+
+  triggers { pollSCM('* * * * *') }
+
+  environment {
+    AWS_DEFAULT_REGION    = 'us-east-1'
+    CLUSTER               = 'bank-trainer'
+    NAMESPACE             = 'minibank'
+    AWS_ACCESS_KEY_ID     = credentials('aws-key')
+    AWS_SECRET_ACCESS_KEY = credentials('aws-secret')
+  }
+
+  stages {
+    stage('Version') {
+      steps {
+        script {
+          env.TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+          def acct = sh(script: 'aws sts get-caller-identity --query Account --output text', returnStdout: true).trim()
+          env.ECR = "${acct}.dkr.ecr.${env.AWS_DEFAULT_REGION}.amazonaws.com"
+        }
+        echo "Building tag ${env.TAG} for ${env.ECR}"
+      }
+    }
+
+    stage('Build') {
+      steps {
+        sh 'docker build -t $ECR/minibank-backend:$TAG backend'
+        sh 'docker build -t $ECR/minibank-frontend:$TAG frontend'
+      }
+    }
+
+    stage('Security scan') {
+      steps {
+        sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity CRITICAL --exit-code 0 $ECR/minibank-backend:$TAG'
+      }
+    }
+
+    stage('Push to ECR') {
+      steps {
+        sh 'aws ecr get-login-password | docker login --username AWS --password-stdin $ECR'
+        sh 'docker push $ECR/minibank-backend:$TAG'
+        sh 'docker push $ECR/minibank-frontend:$TAG'
+      }
+    }
+
+    stage('Deploy to EKS') {
+      steps {
+        sh '''
+          export KUBECONFIG=$WORKSPACE/kubeconfig
+          aws eks update-kubeconfig --name $CLUSTER
+          for app in backend frontend; do
+            kubectl -n $NAMESPACE set image deploy/$app "*=$ECR/minibank-$app:$TAG"
+            kubectl -n $NAMESPACE rollout status deploy/$app --timeout=180s
+          done
+        '''
+      }
+    }
+  }
+
+  post {
+    always { sh 'rm -f $WORKSPACE/kubeconfig' }
+  }
+}
