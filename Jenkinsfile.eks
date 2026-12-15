@@ -1,4 +1,3 @@
-
 pipeline {
   agent any
 
@@ -50,10 +49,33 @@ pipeline {
         sh '''
           export KUBECONFIG=$WORKSPACE/kubeconfig
           aws eks update-kubeconfig --name $CLUSTER
+
+          # Point the manifests at the images this build just pushed
           for app in backend frontend; do
-            kubectl -n $NAMESPACE set image deploy/$app "*=$ECR/minibank-$app:$TAG"
+            sed -i -E "s#image: .*/minibank-$app:.*#image: $ECR/minibank-$app:$TAG#" k8s/$app.yaml
+          done
+
+          # Expose the frontend through an AWS load balancer
+          sed -i "s/type: NodePort/type: LoadBalancer/" k8s/frontend.yaml
+
+          # Create the namespace if it is missing, then apply everything
+          kubectl create namespace $NAMESPACE --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n $NAMESPACE apply -f k8s/
+
+          for app in backend frontend; do
             kubectl -n $NAMESPACE rollout status deploy/$app --timeout=180s
           done
+        '''
+      }
+    }
+
+    stage('Show address') {
+      steps {
+        sh '''
+          export KUBECONFIG=$WORKSPACE/kubeconfig
+          kubectl -n $NAMESPACE get deploy -o wide
+          kubectl -n $NAMESPACE get svc frontend
+          echo "Open: http://$(kubectl -n $NAMESPACE get svc frontend -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
         '''
       }
     }
